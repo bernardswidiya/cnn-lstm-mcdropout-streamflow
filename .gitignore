@@ -1,19 +1,17 @@
-__pycache__/
-*.pyc
-.ipynb_checkpoints/
 .venv/
-
-raw/gagesii/basinchar.zip
-raw/gagesii/*.xlsx
-raw/hujan/ghcnd-stations.txt
-raw/hujan/ghcnd-inventory.txt
-.DS_Store
-
-# PDF jurnal tidak disimpan di repo (lihat references/README.md)
-references/*.pdf
-
-# cache: unduhan HyRiver, bobot model, lintasan MC Dropout (cache/mc_val_tau)
-cache/
-
-# log proses pekerja (sementara, digabung ke log_run.csv)
-modeling/hasil/log_run_p*.csv
+__pycache__/
+.ipynb_checkpoints/
+.env
+data/raw/*
+!data/raw/.gitkeep
+!data/raw/gagesii/
+data/raw/gagesii/*
+!data/raw/gagesii/attributes.csv
+data/processed/*
+!data/processed/.gitkeep
+results/*
+!results/.gitkeep
+!results/*.csv
+!results/*.json
+models/
+*.pdf

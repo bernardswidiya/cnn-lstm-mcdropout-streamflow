@@ -1,0 +1,48 @@
+{
+  "CNN": {
+    "point": 11,
+    "config": {
+      "filters": 64,
+      "units": 256,
+      "dropout": 0.25,
+      "learning_rate": 0.0003,
+      "batch": 128
+    },
+    "mean_NSE": 0.7039378454159747,
+    "sd_NSE": 0.0045301057441510875
+  },
+  "CNN-LSTM": {
+    "point": 13,
+    "config": {
+      "filters": 128,
+      "units": 128,
+      "dropout": 0.25,
+      "learning_rate": 0.001,
+      "batch": 256
+    },
+    "mean_NSE": 0.7207517048894111,
+    "sd_NSE": 0.004961617988037815
+  },
+  "LSTM": {
+    "point": 13,
+    "config": {
+      "units": 128,
+      "dropout": 0.25,
+      "learning_rate": 0.001,
+      "batch": 256
+    },
+    "mean_NSE": 0.7231547583675026,
+    "sd_NSE": 0.0013591717798230238
+  },
+  "Temporal LSTM": {
+    "point": 10,
+    "config": {
+      "units": 128,
+      "dropout": 0.25,
+      "learning_rate": 0.003,
+      "batch": 128
+    },
+    "mean_NSE": 0.6662507696341168,
+    "sd_NSE": 0.01057033461801241
+  }
+}

@@ -1,0 +1,156 @@
+{
+  "order": [
+    3,
+    0,
+    2
+  ],
+  "aic": -114.1801301115836,
+  "scale": "log_discharge",
+  "candidates": [
+    {
+      "order": [
+        0,
+        0,
+        0
+      ],
+      "aic": 17132.650895143277,
+      "converged": true
+    },
+    {
+      "order": [
+        0,
+        0,
+        1
+      ],
+      "aic": 9885.084167164512,
+      "converged": true
+    },
+    {
+      "order": [
+        0,
+        0,
+        2
+      ],
+      "aic": 5625.606759392098,
+      "converged": true
+    },
+    {
+      "order": [
+        0,
+        0,
+        3
+      ],
+      "aic": 3554.046014094403,
+      "converged": true
+    },
+    {
+      "order": [
+        1,
+        0,
+        0
+      ],
+      "aic": 869.3113282670768,
+      "converged": true
+    },
+    {
+      "order": [
+        1,
+        0,
+        1
+      ],
+      "aic": 19.258608165029358,
+      "converged": true
+    },
+    {
+      "order": [
+        1,
+        0,
+        2
+      ],
+      "aic": 19.709323013621855,
+      "converged": true
+    },
+    {
+      "order": [
+        1,
+        0,
+        3
+      ],
+      "aic": -8.365669245938108,
+      "converged": true
+    },
+    {
+      "order": [
+        2,
+        0,
+        0
+      ],
+      "aic": 201.98475454395424,
+      "converged": true
+    },
+    {
+      "order": [
+        2,
+        0,
+        1
+      ],
+      "aic": 20.12809659730179,
+      "converged": true
+    },
+    {
+      "order": [
+        2,
+        0,
+        2
+      ],
+      "aic": -102.36580540790057,
+      "converged": true
+    },
+    {
+      "order": [
+        2,
+        0,
+        3
+      ],
+      "aic": -113.99995199964435,
+      "converged": true
+    },
+    {
+      "order": [
+        3,
+        0,
+        0
+      ],
+      "aic": -10.743665305267285,
+      "converged": true
+    },
+    {
+      "order": [
+        3,
+        0,
+        1
+      ],
+      "aic": -30.379337018657196,
+      "converged": true
+    },
+    {
+      "order": [
+        3,
+        0,
+        2
+      ],
+      "aic": -114.1801301115836,
+      "converged": true
+    },
+    {
+      "order": [
+        3,
+        0,
+        3
+      ],
+      "aic": -107.21148989994929,
+      "converged": true
+    }
+  ],
+  "seconds": 40.76802262700221
+}
