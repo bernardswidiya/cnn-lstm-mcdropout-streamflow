@@ -52,6 +52,41 @@ def polygon_mean(data, polygons):
     return pd.DataFrame(result, index=pd.DatetimeIndex(data["time"].values, name="time"))
 
 
+def daymet_grid_window(polygons):
+    grids = RAW / "daymet/grids"
+    url = DAYMET.format(variable="prcp", year=2000)
+    grid = grids / "coordinates.nc"
+    download(grid, url, partial(check_netcdf, variable="lambert_conformal_conic"),
+             params={"dap4.ce": "/x;/y;/lambert_conformal_conic"}, earthdata=True)
+    with xr.open_dataset(grid) as dataset:
+        crs = CRS.from_cf(dataset["lambert_conformal_conic"].attrs)
+        west, south, east, north = polygons.to_crs(crs).total_bounds
+        x, y = dataset["x"].values, dataset["y"].values
+    xs = np.flatnonzero((x >= west - 3000) & (x <= east + 3000))
+    ys = np.flatnonzero((y >= south - 3000) & (y <= north + 3000))
+    x_slice, y_slice = f"[{xs[0]}:1:{xs[-1]}]", f"[{ys[0]}:1:{ys[-1]}]"
+
+    return crs, x_slice, y_slice
+
+
+def daymet_example_grid(polygons):
+    """Reuse a local precipitation grid or obtain one day for inspection."""
+    grids = RAW / "daymet/grids"
+    shared = RAW.parents[2] / "cnn-lstm-mcdropout-streamflow/data/raw/grid/daymet/prcp_2000.nc"
+    example = grids / "example_prcp.nc"
+    check = partial(check_netcdf, variable="prcp")
+    for path in (example, *sorted(grids.glob("[0-9]*_prcp.nc")), shared):
+        if valid(path, check):
+            return path
+
+    _, x_slice, y_slice = daymet_grid_window(polygons)
+    constraint = (f"/prcp[0:1:0]{y_slice}{x_slice};/x{x_slice};/y{y_slice};"
+                  "/time[0:1:0];/lambert_conformal_conic")
+    download(example, DAYMET.format(variable="prcp", year=2000), check,
+             params={"dap4.ce": constraint}, earthdata=True)
+    return example
+
+
 def daymet_series(selected, polygons):
     def check_previous(path):
         check_table(path, selected, pd.DatetimeIndex(["1999-12-31"]), VARIABLES)
@@ -66,17 +101,7 @@ def daymet_series(selected, polygons):
         return
 
     grids = RAW / "daymet/grids"
-    url = DAYMET.format(variable="prcp", year=2000)
-    grid = grids / "coordinates.nc"
-    download(grid, url, partial(check_netcdf, variable="lambert_conformal_conic"),
-             params={"dap4.ce": "/x;/y;/lambert_conformal_conic"}, earthdata=True)
-    with xr.open_dataset(grid) as dataset:
-        crs = CRS.from_cf(dataset["lambert_conformal_conic"].attrs)
-        west, south, east, north = polygons.to_crs(crs).total_bounds
-        x, y = dataset["x"].values, dataset["y"].values
-    xs = np.flatnonzero((x >= west - 3000) & (x <= east + 3000))
-    ys = np.flatnonzero((y >= south - 3000) & (y <= north + 3000))
-    x_slice, y_slice = f"[{xs[0]}:1:{xs[-1]}]", f"[{ys[0]}:1:{ys[-1]}]"
+    crs, x_slice, y_slice = daymet_grid_window(polygons)
 
     def fetch_year(year, first):
         time_slice = f"[{first}:1:364]"

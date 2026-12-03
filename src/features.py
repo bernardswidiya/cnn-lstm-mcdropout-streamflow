@@ -27,8 +27,8 @@ def fill_discharge(observed):
     return filled, flags
 
 
-def parse_rainfall(path, dates):
-    values = np.full(len(dates), np.nan)
+def rainfall_records(path, dates):
+    """Yield daily offsets, raw precipitation amounts and quality flags."""
     with path.open() as stream:
         for line in stream:
             if line[17:21] != "PRCP":
@@ -41,8 +41,14 @@ def parse_rainfall(path, dates):
             for day in range(max(0, -offset), min(calendar.monthrange(year, month)[1], len(dates) - offset)):
                 start = 21 + 8 * day
                 amount = int(line[start:start + 5])
-                if amount >= 0 and line[start + 6] == " ":
-                    values[offset + day] = amount / 10
+                yield offset + day, amount, line[start + 6]
+
+
+def parse_rainfall(path, dates):
+    values = np.full(len(dates), np.nan)
+    for offset, amount, flag in rainfall_records(path, dates):
+        if amount >= 0 and flag == " ":
+            values[offset] = amount / 10
     return values
 
 
@@ -88,7 +94,8 @@ def rainfall_timing(rainfall, selected):
                         columns=["reference_airport", "same_date_r", "prior_date_r", "group"])
 
 
-def interpolate_rainfall(values, distance, nearest=None):
+def rainfall_weights(values, distance, nearest=None):
+    """Return station order and unnormalized inverse-distance weights."""
     order = np.argsort(distance, kind="stable")
     values, distance = values[:, order], distance[order]
     observed = np.isfinite(values)
@@ -99,9 +106,15 @@ def interpolate_rainfall(values, distance, nearest=None):
     else:
         include = observed & (rank <= nearest)
     weights = include / np.maximum(distance, 0.1) ** 2
+    return order, weights
+
+
+def interpolate_rainfall(values, distance, nearest=None):
+    order, weights = rainfall_weights(values, distance, nearest)
+    values = values[:, order]
     weight_total = weights.sum(axis=1)
     assert (weight_total > 0).all(), "A rainfall group has no usable observations on a day"
-    return (weights * np.where(observed, values, 0)).sum(axis=1) / weight_total
+    return (weights * np.where(np.isfinite(values), values, 0)).sum(axis=1) / weight_total
 
 
 def rainfall_inputs(rainfall, gauges, stations, timing):

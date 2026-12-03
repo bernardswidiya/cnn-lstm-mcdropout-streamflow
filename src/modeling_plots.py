@@ -108,3 +108,42 @@ def horizon_figure(summary):
     axis.set(xlabel="Horizon (days)", ylabel="Ensemble validation NSE", xticks=[1, 2, 3])
     axis.legend(frameon=False, loc="center left", bbox_to_anchor=(1, 0.5))
     return save_figure(figure, "validation_nse.png")
+
+
+def architecture_figure(name, model):
+    """Draw the actual layer sequence and tensor sizes of a selected model."""
+    from matplotlib.patches import FancyBboxPatch
+
+    figure, axis = plt.subplots(figsize=(7, 0.82 * len(model.layers) + 1.1), layout="constrained")
+    axis.set(xlim=(0, 1), ylim=(-0.65, len(model.layers) - 0.35))
+    axis.set_title(f"{name} architecture", fontsize=17, weight="bold", pad=12)
+    axis.axis("off")
+    for index, layer in enumerate(model.layers):
+        kind = type(layer).__name__
+        shape = " × ".join(str(size) for size in layer.output.shape[1:])
+        label = "Input" if kind == "InputLayer" else kind
+        if kind in ("TimeDistributed", "Conv2D"):
+            convolution = layer.layer if kind == "TimeDistributed" else layer
+            kernel = " × ".join(map(str, convolution.kernel_size))
+            prefix = "TimeDistributed " if kind == "TimeDistributed" else ""
+            label = f"{prefix}Conv2D ({kernel}, {convolution.filters} filters)"
+        elif kind in ("Dense", "LSTM"):
+            label = f"{kind} ({layer.units})"
+        elif kind == "Dropout":
+            label = f"Dropout ({layer.rate:.0%})"
+            if name in MC_MODELS:
+                label += " · active in MC inference"
+
+        y = len(model.layers) - 1 - index
+        if index:
+            axis.annotate("", (0.5, y + 0.35), (0.5, y + 0.66),
+                          arrowprops={"arrowstyle": "->", "color": "#50627a", "lw": 1.3})
+        accent = kind == "Dropout" and name in MC_MODELS
+        patch = FancyBboxPatch((0.12, y - 0.33), 0.76, 0.66, boxstyle="round,pad=0.02",
+                               edgecolor="#9a621d" if accent else "#355b80",
+                               facecolor="#fff0da" if accent else "#edf4fb")
+        axis.add_patch(patch)
+        axis.text(0.5, y + 0.07, label, ha="center", va="center", fontsize=10, weight="bold")
+        axis.text(0.5, y - 0.15, shape, ha="center", va="center", fontsize=9, color="#354863")
+    filename = f"architecture_{name.lower().replace('-', '_').replace(' ', '_')}.png"
+    return save_figure(figure, filename)

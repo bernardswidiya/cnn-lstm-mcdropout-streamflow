@@ -46,6 +46,15 @@ def coordinates(path):
     return lat, lon
 
 
+def basin_crop(lat, lon, polygons):
+    west, south, east, north = shapely.union_all(polygons).bounds
+    rows = np.flatnonzero((lat >= south - .125) & (lat <= north + .125))
+    cols = np.flatnonzero((lon >= west - .125) & (lon <= east + .125))
+    dx, dy = lon[1] - lon[0], lat[1] - lat[0]
+    affine = Affine(dx, 0, lon[cols[0]] - dx / 2, 0, dy, lat[rows[0]] - dy / 2)
+    return rows, cols, affine
+
+
 def main(dates=DATES, output=None):
     _, selected = discharge_selection(discharge()[0])
     times = snapshot_times(dates)
@@ -55,12 +64,8 @@ def main(dates=DATES, output=None):
     download(grid, PRODUCT.format(time=times[0]), coordinates, params={"dap4.ce": "/lat;/lon"},
              earthdata=True)
     lat, lon = coordinates(grid)
-    west, south, east, north = shapely.union_all(polygons).bounds
-    rows = np.flatnonzero((lat >= south - .125) & (lat <= north + .125))
-    cols = np.flatnonzero((lon >= west - .125) & (lon <= east + .125))
-    dx, dy = lon[1] - lon[0], lat[1] - lat[0]
+    rows, cols, affine = basin_crop(lat, lon, polygons)
     shape = (len(rows), len(cols))
-    affine = Affine(dx, 0, lon[cols[0]] - dx / 2, 0, dy, lat[rows[0]] - dy / 2)
     weights = intersection_weights(polygons, affine, shape)
     crop = f"[0:0][{rows[0]}:{rows[-1]}][{cols[0]}:{cols[-1]}]"
     constraint = ";".join(f"/{variable}{crop}" for variable in VARIABLES)
