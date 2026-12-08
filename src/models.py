@@ -23,7 +23,7 @@ def model_inputs(name, split):
     return np.concatenate((outlet, basin), axis=-1)
 
 
-def build_model(name, config):
+def build_model(name, config, steps=8, channels=13):
     from tensorflow import keras
 
     if name not in MODELS:
@@ -31,21 +31,23 @@ def build_model(name, config):
     layers = keras.layers
     units = config["units"]
     dropout = config["dropout"]
-    inputs = keras.Input((8, 13) if name == "Temporal LSTM" else (8, 17, 13))
+    if (steps, channels) != (8, 13) and name not in ("CNN-LSTM", "LSTM"):
+        raise ValueError("Only CNN-LSTM and LSTM accept other window shapes")
+    inputs = keras.Input((8, 13) if name == "Temporal LSTM" else (steps, 17, channels))
     x = inputs
     if name in CONV_MODELS:
         filters = config["filters"]
         convolution = layers.Conv2D(filters, (1, 3), padding="valid", activation="relu",
                                     kernel_initializer="he_normal")
         if name == "CNN-LSTM":
-            x = layers.TimeDistributed(convolution)(layers.Reshape((8, 1, 17, 13))(x))
-            x = layers.Reshape((8, 15 * filters))(layers.Dropout(dropout)(x))
+            x = layers.TimeDistributed(convolution)(layers.Reshape((steps, 1, 17, channels))(x))
+            x = layers.Reshape((steps, 15 * filters))(layers.Dropout(dropout)(x))
         else:
             x = layers.Flatten()(convolution(x))
             x = layers.Dense(units, activation="tanh", kernel_initializer="glorot_uniform")(x)
             x = layers.Dropout(dropout)(x)
     elif name == "LSTM":
-        x = layers.Reshape((8, 221))(x)
+        x = layers.Reshape((steps, 17 * channels))(x)
     if name != "CNN":
         x = layers.LSTM(units, return_sequences=True)(x)
         x = layers.Dropout(dropout)(x)

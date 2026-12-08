@@ -10,7 +10,6 @@ from rasterio.features import geometry_mask
 
 from .data import DATES, PROCESSED, RAW, ROOT, TARGET, TEST, TRAIN, VALIDATION, basins
 
-RAIN_EXCEPTIONS = ("USC00448941", "USC00446712", "USC00440243")
 ACCUMULATION_STATION = "USC00441955"
 ACCUMULATION_DATE = "2003-09-22"
 SOIL_CHANNELS = ("soil_moisture_0_10cm", "soil_moisture_0_100cm")
@@ -64,9 +63,8 @@ def rainfall_selection(dates=DATES):
                               index=catalog.index, crs=4326).to_crs(5070)
     catalog["distance_to_basin_km"] = locations.distance(basin) / 1000
     catalog["training_coverage_pct"] = rainfall.loc[TRAIN].notna().mean().mul(100).round(1)
-    catalog["coverage_exception"] = catalog.index.isin(RAIN_EXCEPTIONS)
     catalog["selected"] = (catalog["distance_to_basin_km"].round(1).le(50)
-                           & (catalog["training_coverage_pct"].ge(95) | catalog["coverage_exception"]))
+                           & catalog["training_coverage_pct"].ge(95))
     return catalog, rainfall
 
 
@@ -205,11 +203,16 @@ def soil_inputs(selected, dates=DATES, path=None):
     return frames
 
 
+def transform_rainfall(values):
+    """Feng et al. (2020, eq. 11) transform for gamma-like daily precipitation."""
+    return np.log10(np.sqrt(values) + 0.1)
+
+
 def daily_features(discharge, flags, rainfall, tmax, tmin, static, soil):
     stats = {}
     dates = discharge.index
     names = (CHANNELS[0], *CHANNELS[2:6], *SOIL_CHANNELS)
-    dynamic = [discharge, *(np.log1p(table) for table in rainfall), tmax, tmin, *soil]
+    dynamic = [discharge, *(transform_rainfall(table) for table in rainfall), tmax, tmin, *soil]
     standardized = {}
     for name, table in zip(names, dynamic, strict=True):
         assert table.index.equals(dates) and table.columns.equals(discharge.columns)
@@ -244,27 +247,54 @@ def samples(daily, dates, selected, horizon, split):
     return x, y, dates[targets].to_numpy(), dates.to_numpy()[inputs]
 
 
-def save_split(daily, dates, selected, horizon, name, split):
+def save_split(daily, dates, selected, horizon, name, split, directory=PROCESSED):
     x, y, targets, inputs = samples(daily, dates, selected, horizon, split)
-    path = PROCESSED / f"{name}_h{horizon}.npz"
+    path = directory / f"{name}_h{horizon}.npz"
     temp = path.with_suffix(".tmp.npz")
     np.savez_compressed(temp, X=x, y=y, target_dates=targets, input_dates=inputs,
                         sites=selected, channels=CHANNELS)
     temp.replace(path)
 
 
-def save_tensors(daily, selected, stats):
-    PROCESSED.mkdir(parents=True, exist_ok=True)
+def save_tensors(daily, selected, stats, directory=PROCESSED):
+    directory.mkdir(parents=True, exist_ok=True)
     splits = {"train": TRAIN, "val": VALIDATION, "test": TEST}
     for horizon in (1, 2, 3):
         for name, split in splits.items():
-            save_split(daily, DATES, selected, horizon, name, split)
+            save_split(daily, DATES, selected, horizon, name, split, directory)
     metadata = {"stations": selected, "channels": CHANNELS, "window_days": 8,
                 "horizons_days": [1, 2, 3], "target_station": TARGET,
                 "scaling_training_dates": [str(TRAIN[0].date()), str(TRAIN[-1].date())],
                 "splits": {name: [str(dates[0].date()), str(dates[-1].date())]
                            for name, dates in splits.items()}, "scaling": stats}
-    path = PROCESSED / "metadata.json"
+    path = directory / "metadata.json"
+    metadata = json.loads(json.dumps(metadata, allow_nan=False))
+    if path.is_file() and close_metadata(json.loads(path.read_text()), metadata):
+        return  # keep the existing file; differences are floating-point rounding only
     temp = path.with_suffix(".tmp")
     temp.write_text(json.dumps(metadata, indent=2, allow_nan=False) + "\n")
     temp.replace(path)
+
+
+def close_metadata(old, new, rtol=1e-12):
+    """True when two JSON trees match, with numbers equal within a relative tolerance."""
+    if isinstance(old, dict) and isinstance(new, dict):
+        return old.keys() == new.keys() and all(close_metadata(old[key], new[key], rtol) for key in old)
+    if isinstance(old, list) and isinstance(new, list):
+        return len(old) == len(new) and all(close_metadata(a, b, rtol) for a, b in zip(old, new))
+    if isinstance(old, (int, float)) and isinstance(new, (int, float)) and not isinstance(old, bool):
+        return bool(np.isclose(old, new, rtol=rtol, atol=0))
+    return old == new
+
+
+def hpd_complete_days(path, dates):
+    """Days on which all 24 hourly HPD v2 values are valid with empty measurement and quality flags."""
+    table = pd.read_csv(path, dtype=str, keep_default_na=False)
+    complete = np.ones(len(table), dtype=bool)
+    for hour in range(24):
+        value = pd.to_numeric(table[f"HR{hour:02d}Val"], errors="coerce")
+        complete &= (value.notna() & value.ne(-9999)
+                     & table[f"HR{hour:02d}MF"].str.strip().eq("")
+                     & table[f"HR{hour:02d}QF"].str.strip().eq("")).to_numpy()
+    days = pd.Series(complete, index=pd.DatetimeIndex(pd.to_datetime(table["DATE"]), name="date"))
+    return days.groupby(level=0).any().reindex(dates, fill_value=False)

@@ -3,15 +3,14 @@ __pycache__/
 .ipynb_checkpoints/
 .env
 data/raw/*
-!data/raw/.gitkeep
 !data/raw/gagesii/
 data/raw/gagesii/*
 !data/raw/gagesii/attributes.csv
 data/processed/*
-!data/processed/.gitkeep
 results/*
-!results/.gitkeep
 !results/*.csv
 !results/*.json
 models/
 *.pdf
+.DS_Store
+cache/

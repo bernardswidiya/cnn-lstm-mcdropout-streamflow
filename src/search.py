@@ -9,12 +9,11 @@ import numpy as np
 import pandas as pd
 from scipy.stats import qmc
 
-from .data import ROOT
+from .data import MODELS as MODEL_DIR, RESULTS, ROOT
 from .metrics import evaluate
 from .models import CONV_MODELS, MODELS
 from .training import HORIZONS, load_splits, to_discharge
 
-RESULTS = ROOT / "results"
 CACHE = RESULTS / "modeling_cache"
 SPACE = {
     "filters": (64, 128),
@@ -26,17 +25,23 @@ SPACE = {
 REFERENCE = dict(filters=128, units=128, dropout=0.25, learning_rate=0.001, batch=256)
 
 
-def design():
+def latin_hypercube_design():
+    """Return accepted unit-cube coordinates and their discrete configurations, including the reference."""
     sampler = qmc.LatinHypercube(d=len(SPACE), rng=np.random.default_rng(2026))
     while True:
+        coordinates = sampler.random(12)
         configurations = [dict(zip(SPACE, (levels[int(np.rint(value * (len(levels) - 1)))]
                                            for value, levels in zip(row, SPACE.values(), strict=True)),
                                    strict=True))
-                          for row in sampler.random(12)] + [REFERENCE.copy()]
+                          for row in coordinates] + [REFERENCE.copy()]
         # Enforce uniqueness even after projecting out filters for non-CNN models.
         if len({tuple(config[key] for key in SPACE if key != "filters")
                 for config in configurations}) == 13:
-            return configurations
+            return coordinates, configurations
+
+
+def design():
+    return latin_hypercube_design()[1]
 
 
 def write_csv(frame, path):
@@ -59,7 +64,7 @@ def run_worker(model, config, horizon, seed, *, point_id=None):
     name = f"{slug}_h{horizon}_s{seed}"
     if final:
         output = CACHE / "final" / f"{name}.npz"
-        weights = ROOT / "models" / f"{name}.weights.h5"
+        weights = MODEL_DIR / f"{name}.weights.h5"
     else:
         output = CACHE / "search" / f"p{point_id:02d}_{name}.npz"
         weights = None

@@ -1,5 +1,6 @@
 """Study calendar, raw inputs and shared geospatial readers."""
 import json
+import os
 from pathlib import Path
 
 import geopandas as gpd
@@ -8,7 +9,11 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
 RAW = ROOT / "data/raw"
-PROCESSED = ROOT / "data/processed"
+# Tensor folder read by modeling code; PROCESSED_DIR overrides the default.
+PROCESSED = ROOT / "data" / os.environ.get("PROCESSED_DIR", "processed")
+# Output folders of the modeling code; RESULTS_DIR and MODELS_DIR override the defaults.
+RESULTS = ROOT / os.environ.get("RESULTS_DIR", "results")
+MODELS = ROOT / os.environ.get("MODELS_DIR", "models")
 TARGET = "02035000"
 DATES = pd.date_range("2000-01-01", "2024-12-31", name="date")
 TRAIN = DATES[DATES <= "2017-07-01"]

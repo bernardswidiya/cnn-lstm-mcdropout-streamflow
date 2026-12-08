@@ -4,7 +4,7 @@ Alur ini menyiapkan masukan prediksi debit harian untuk pos USGS 02035000. Tenso
 
 ## Menjalankan
 
-Gunakan Python 3.12. Akun NASA Earthdata perlu memiliki akses ke NASA GES DISC serta ORNL DAAC. Instal `curl` dan simpan kredensial Earthdata untuk `urs.earthdata.nasa.gov` di `~/.netrc` dengan izin 0600. Jika tersedia, `curl` juga memuat sesi dari `~/.urs_cookies`.
+Gunakan Python 3.12. Akun NASA Earthdata perlu memiliki akses ke NASA GES DISC serta ORNL DAAC. Instal `curl` dan simpan kredensial Earthdata untuk `urs.earthdata.nasa.gov` di `~/.netrc` dengan mode berkas 0600. Jika tersedia, `curl` juga memuat sesi dari `~/.urs_cookies`.
 
     python3.12 -m venv .venv
     source .venv/bin/activate
@@ -14,11 +14,11 @@ Gunakan Python 3.12. Akun NASA Earthdata perlu memiliki akses ke NASA GES DISC s
 
 Notebook pertama menjalankan pengunduh sesuai dependensi. Daftar kandidat membekukan lingkup studi, dengan 23 pos debit dari penelusuran hulu NLDI dan 53 stasiun GHCN-Daily dari inventaris PRCP dalam 50 km dari batas DAS. Baris koordinat kandidat GHCN menggunakan format ghcnd-stations.txt. Pengunduh dapat dijalankan kembali dari root. Berkas yang lolos pemeriksaan dipakai ulang. Salinan kecil tabel karakteristik GAGES-II untuk pos studi disertakan bersama kode. Unduhan yang terputus dicoba kembali per berkas. Bila sudah ada salinan lokal dari sumber yang sama, STREAMFLOW_RAW_SEED dapat menunjuk ke direktori arsip mentah tersebut. Pemeriksaan berkas mencakup format, identitas sumber bila tersedia, dan kalender untuk seri dengan kalender lengkap.
 
-Notebook kedua menyimpan train_h1.npz sampai test_h3.npz dan metadata.json dalam data/processed/. Setiap NPZ berisi X, y, tanggal target, tanggal masukan, urutan pos, dan nama kanal. Kanal debit dan target memakai satuan baku. Parameter untuk mengembalikan target ke m³/s berada di metadata.json pada pos 02035000. Histori masukan boleh melintasi batas pembagian selama semua hari masukan mendahului hari target. Berkas PNG disimpan dalam figures/ pada 300 dpi.
+Notebook kedua menyimpan train_h1.npz sampai test_h3.npz dan metadata.json dalam data/processed/. Setiap NPZ berisi X, y, tanggal target, tanggal masukan, urutan pos, dan nama kanal. Hujan berasal dari 41 stasiun GHCN-Daily dengan cakupan latih minimal 95% (33 bacaan pagi dan 8 hari yang sama), diinterpolasi IDW ke tiap pos, lalu ditransformasi log10(√P + 0,1) sebelum standardisasi. Semua kanal distandardisasi dengan rerata dan simpangan baku latih; kanal debit dan target memakai satuan baku. Parameter untuk mengembalikan target ke m³/s berada di metadata.json pada pos 02035000. Histori masukan boleh melintasi batas pembagian selama semua hari masukan mendahului hari target. Berkas PNG disimpan dalam figures/ pada 300 dpi.
 
 | Bagian | Tanggal target |
 | --- | --- |
-| Latih | 1 Januari 2000 sampai 1 Juli 2017 |
+| Latih | 9 Januari 2000 sampai 1 Juli 2017 |
 | Validasi | 2 Juli 2017 sampai 1 April 2021 |
 | Uji | 2 April 2021 sampai 31 Desember 2024 |
 

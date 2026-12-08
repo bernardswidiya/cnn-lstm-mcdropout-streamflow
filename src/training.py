@@ -89,6 +89,8 @@ def train(name, config, horizon, seed, epochs=300, *, final=False, require_gpu=F
     assert np.isfinite(point).all()
     data = {"point": point, "epochs": len(history.history["loss"]),
             "best_epoch": np.argmin(history.history["val_loss"]) + 1}
+    if final:
+        data.update(loss=np.asarray(history.history["loss"]), val_loss=np.asarray(history.history["val_loss"]))
     if final and name in MC_MODELS:
         prediction = model.predict(x_train, batch_size=config["batch"], verbose=0).ravel()
         variance = np.var(training.y.astype(np.float64) - prediction, ddof=0)

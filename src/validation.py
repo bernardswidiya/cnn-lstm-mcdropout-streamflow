@@ -11,7 +11,7 @@ from .metrics import INTERVAL_METRICS, POINT_METRICS, evaluate
 from .models import MC_MODELS, MODELS
 from .search import RESULTS, run_worker, write_csv, write_json
 from .training import HORIZONS, SEEDS, load_splits, to_discharge
-from .uncertainty import ensemble_quantiles
+from .uncertainty import clip_lower, ensemble_quantiles
 
 
 def rolling_arima(splits):
@@ -80,6 +80,8 @@ def run_final():
     predictions, scores, runs, medians = [], [], [], []
 
     def record(name, horizon, seed, point, lower=None, upper=None):
+        if lower is not None:
+            lower = clip_lower(lower)
         daily, row = prediction_rows(name, horizon, seed, splits[horizon][1], point, lower, upper)
         predictions.append(daily)
         scores.append(row)

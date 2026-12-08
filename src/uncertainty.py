@@ -1,6 +1,8 @@
 """Monte Carlo dropout and empirical prediction intervals."""
 import numpy as np
 
+PHYSICAL_MINIMUM = 0.0  # m3/s; discharge cannot be negative
+
 
 def predictive_draws(model, inputs, variance, seed, passes=1000, chunk_size=64):
     import tensorflow as tf
@@ -31,3 +33,8 @@ def ensemble_interval(seed_draws, inverse_transform):
 def ensemble_quantiles(seed_draws, inverse_transform, percentiles):
     discharge = inverse_transform(np.concatenate(seed_draws, axis=0))
     return np.percentile(discharge, percentiles, axis=0, overwrite_input=True)
+
+
+def clip_lower(lower):
+    """Cut the lower interval bound at the physical minimum of discharge."""
+    return np.maximum(lower, PHYSICAL_MINIMUM)
