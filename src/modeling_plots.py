@@ -8,8 +8,8 @@ from .data import ROOT
 from .models import MC_MODELS, MODELS
 
 FIGURES = ROOT / "figures"
-LABELS = (*MODELS, "ARIMA")
-COLORS = dict(zip(LABELS, ("#0072B2", "#D55E00", "#009E73", "#CC79A7", "#6B6B6B"), strict=True))
+LABELS = MODELS
+COLORS = dict(zip(LABELS, ("#0072B2", "#D55E00", "#009E73", "#CC79A7"), strict=True))
 FLOW = "Discharge (m³/s)"
 
 

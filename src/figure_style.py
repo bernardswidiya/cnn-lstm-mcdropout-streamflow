@@ -21,13 +21,12 @@ GREY = "#7F7F7F"
 BACKGROUND = "#F0F0F0"
 
 OBSERVED = {"color": DARK_BLUE, "linestyle": "-", "linewidth": 1.2, "marker": None}
-# Colour, line style, and marker together keep the five models distinct in colour-vision deficiency and grayscale.
+# Colour, line style, and marker together keep the four models distinct in colour-vision deficiency and grayscale.
 MODEL_STYLE = {
     "CNN-LSTM": {"color": RED, "linestyle": "-", "marker": "o"},
     "LSTM": {"color": MID_BLUE, "linestyle": "--", "marker": "s"},
     "CNN": {"color": MID_RED, "linestyle": "-.", "marker": "^"},
     "Temporal LSTM": {"color": LIGHT_BLUE, "linestyle": ":", "marker": "D"},
-    "ARIMA": {"color": LIGHT_RED, "linestyle": (0, (1, 1)), "marker": "v"},
 }
 INTERVAL_ALPHA = 0.25
 SEQUENTIAL_CMAP = "Blues"

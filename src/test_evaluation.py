@@ -4,31 +4,35 @@ Test tensors (``test_h*.npz``) and test-period rows of the outlet record are rea
 ``evaluation_split`` and ``outlet_record`` with ``allow_test=True``. Notebook 04 passes that flag only
 when RUN_TEST is True. With ``split="validation"`` the same code runs on the validation period.
 """
-import json
 import warnings
 
 import numpy as np
 import pandas as pd
 
-from .data import MODELS as MODEL_DIR, PROCESSED, RAW, TARGET, TEST, TRAIN, VALIDATION
+from .data import MODELS as MODEL_DIR, PROCESSED, RAW, TARGET, TEST, VALIDATION
 from .features import CHANNELS, STATIC_CHANNELS
 from .metrics import evaluate
 from .models import MC_MODELS, MODELS, build_model, model_inputs
-from .search import RESULTS
 from .training import HORIZONS, SEEDS, Split, to_discharge
 from .uncertainty import clip_lower, ensemble_quantiles, predictive_draws
 from .validation import summarize
 
-LABELS = (*MODELS, "ARIMA")
+LABELS = MODELS
 PERIODS = {"validation": VALIDATION, "test": TEST}
 ARCHIVES = {"validation": "val", "test": "test"}
 CFS_TO_M3S = 0.0283168466
 REGIMES = ("low", "medium", "high")
-TERCILES = (74.47, 179.53)  # training terciles of outlet discharge (m3/s), notebook 02
+SUBSETS = (*REGIMES, "peak")  # peak flows are a subset of the high regime
+# Training flow duration curve of outlet discharge (m3/s), notebook 02 (Yilmaz et al. 2008):
+# low < P30, medium P30-P80, high >= P80, peak = top 2% (>= P98).
+FDC_PERCENTILES = (30, 80)
+FDC_THRESHOLDS = (67.11, 258.25)
+PEAK_PERCENTILE = 98
+PEAK_THRESHOLD = 841.01
 BOOTSTRAP_SEED, N_BOOT, MAIN_BLOCK = 20261204, 2000, 192  # Politis-White block length (notebook 03)
 BLOCK_LENGTHS = (30, 90, MAIN_BLOCK)
 PAIRS = (("CNN-LSTM", "Temporal LSTM"), ("LSTM", "Temporal LSTM"), ("CNN-LSTM", "LSTM"),
-         ("CNN-LSTM", "CNN"), ("CNN-LSTM", "ARIMA"))
+         ("CNN-LSTM", "CNN"))
 FAMILY = len(PAIRS) * len(HORIZONS)
 ALPHA = 0.05 / FAMILY
 CALIBRATION_TOLERANCE = 0.02
@@ -110,7 +114,7 @@ def outlet_record(split, *, allow_test=False):
 
 
 def regime_index(flow, thresholds):
-    """Regime 0/1/2 by training terciles; a value on a threshold belongs to the lower regime."""
+    """Regime 0/1/2 by the training FDC thresholds (P30, P80); a value on a threshold belongs to the lower regime."""
     return np.digitize(flow, thresholds, right=True)
 
 
@@ -181,41 +185,6 @@ def neural_forecasts(evaluation, training, selected, runs, progress=None):
                 del draws
             frames.append(prediction_frame(name, h, "ensemble", split, np.mean(points, axis=0), *interval))
     return pd.concat(frames, ignore_index=True), pd.concat(medians, ignore_index=True), pd.DataFrame(checks)
-
-
-def arima_forecasts(training_h1, earlier, evaluation, calendar):
-    """ARIMA with the stored training parameters, filtered through every observation up to issue day t.
-
-    `earlier` holds the h1 splits between training and the evaluation period (none for validation).
-    """
-    from statsmodels.tsa.statespace.sarimax import SARIMAX
-
-    order = tuple(json.loads((RESULTS / "arima_order.json").read_text())["order"])
-    estimates = pd.read_csv(RESULTS / "arima_parameters.csv").set_index("parameter")["estimate"]
-    outlet = training_h1.sites.index(TARGET)
-    observed = to_discharge(np.concatenate((training_h1.x[0, :, outlet, 0], training_h1.y,
-                                            *(split.y for split in earlier), evaluation[1].y)))
-    assert len(observed) == len(calendar) and (observed > 0).all()
-    model = SARIMAX(np.log(observed), order=order, trend="c")
-    filtered = model.filter(estimates.reindex(model.param_names).to_numpy())
-    ssm = filtered.model.ssm
-
-    def constant(name, dimensions):
-        matrix = ssm[name]
-        return matrix[..., 0] if matrix.ndim > dimensions else matrix
-
-    transition, design = constant("transition", 2), constant("design", 2)
-    intercept, offset = constant("state_intercept", 1)[:, None], constant("obs_intercept", 1)[:, None]
-    frames = []
-    for h in HORIZONS:
-        split = evaluation[h]
-        np.testing.assert_array_equal(split.dates, evaluation[1].dates)
-        origins = np.searchsorted(calendar.to_numpy(), split.inputs[:, -1])
-        state = filtered.predicted_state[:, origins + 1]  # uses observations through issue day t
-        for _ in range(h - 1):
-            state = intercept + transition @ state
-        frames.append(prediction_frame("ARIMA", h, "ensemble", split, np.exp((offset + design @ state).ravel())))
-    return pd.concat(frames, ignore_index=True)
 
 
 def occlusion(evaluation, selected):
@@ -301,14 +270,16 @@ def calibration_status(picp):
     return "too narrow" if picp < 0.95 else "too wide"
 
 
-def regime_table(daily, labels):
+def regime_table(daily, labels, peak):
+    """Metrics per flow regime and for peak flows (a subset of the high regime)."""
     rows = []
     for name in LABELS:
         for h in HORIZONS:
             r = ensemble_rows(daily, name, h)
             regime = labels.reindex(r.date).to_numpy()
-            for value in REGIMES:
-                mask = regime == value
+            is_peak = peak.reindex(r.date).to_numpy()
+            for value in SUBSETS:
+                mask = is_peak if value == "peak" else regime == value
                 rows.append(dict(model=name, horizon=h, regime=value, days=int(mask.sum()),
                                  mean_observed=r.observed[mask].mean(), **scores(r, mask)))
     table = pd.DataFrame(rows)
@@ -321,7 +292,7 @@ def calibration_table(daily, regimes):
     for name in MC_MODELS:
         for h in HORIZONS:
             rows.append(dict(model=name, horizon=h, regime="all", PICP95=scores(ensemble_rows(daily, name, h))["PICP95"]))
-            for value in REGIMES:
+            for value in SUBSETS:
                 picp = regimes.set_index(["model", "horizon", "regime"]).loc[(name, h, value), "PICP95"]
                 rows.append(dict(model=name, horizon=h, regime=value, PICP95=picp))
     table = pd.DataFrame(rows)
@@ -352,7 +323,7 @@ def verdict(lower, upper):
 
 
 def bootstrap(daily, keep=None, blocks=BLOCK_LENGTHS):
-    """Paired moving-block bootstrap of the five pairs; one index set per block length for all models
+    """Paired moving-block bootstrap of the four pairs; one index set per block length for all models
     and horizons. NSE differences A - B; RMSE and MAE differences B - A (positive = A better);
     PICP95 percentile interval for the MC models. `keep` restricts the days (A:e sensitivity)."""
     observed, predicted, covered, point = {}, {}, {}, {}
@@ -403,7 +374,8 @@ def bootstrap(daily, keep=None, blocks=BLOCK_LENGTHS):
 
 
 def flood_event(daily, medians, flow):
-    """Window of +/- 15 days around the highest observed day of the period (CNN-LSTM interval and median)."""
+    """Window of +/- 15 days around the highest observed day of the period (CNN-LSTM interval, point forecast,
+    and sample median)."""
     peak = flow.idxmax()
     window = slice(peak - pd.Timedelta(days=FLOOD_HALF_WINDOW), peak + pd.Timedelta(days=FLOOD_HALF_WINDOW))
     rows, days = [], []
@@ -415,8 +387,11 @@ def flood_event(daily, medians, flow):
         top = event.loc[peak]
         rows.append(dict(horizon=h, peak_date=peak, window_days=len(event),
                          window_PICP95=event.observed.between(event.lower95, event.upper95).mean(),
-                         peak_observed=top.observed, peak_median=top["median"], peak_lower95=top.lower95,
+                         peak_observed=top.observed, peak_forecast=top.predicted, peak_median=top["median"],
+                         peak_lower95=top.lower95,
                          peak_upper95=top.upper95, peak_covered=bool(top.lower95 <= top.observed <= top.upper95),
+                         forecast_peak_error_m3s=top.predicted - top.observed,
+                         forecast_peak_error_pct=100 * (top.predicted - top.observed) / top.observed,
                          median_peak_error_m3s=top["median"] - top.observed,
                          median_peak_error_pct=100 * (top["median"] - top.observed) / top.observed))
     return pd.DataFrame(rows), pd.concat(days, ignore_index=True)
@@ -455,11 +430,12 @@ def estimated_sensitivity(daily, codes, bootstrap_main):
     return pd.DataFrame(rows), merged[columns], estimated
 
 
-def analyse(daily, medians, flow, codes, thresholds):
+def analyse(daily, medians, flow, codes, thresholds, peak_threshold):
     """All protocol analyses on one set of daily forecasts of the evaluation period."""
     labels = pd.Series(np.asarray(REGIMES)[regime_index(flow.to_numpy(), thresholds)], index=flow.index)
+    peak = flow.ge(peak_threshold)
     metrics = metric_table(daily)
-    regimes = regime_table(daily, labels)
+    regimes = regime_table(daily, labels, peak)
     significance, support, picp, n_days = bootstrap(daily)
     main = significance[significance.block_days.eq(MAIN_BLOCK)].drop(columns="block_days")
     event, event_days = flood_event(daily, medians, flow)
@@ -467,5 +443,5 @@ def analyse(daily, medians, flow, codes, thresholds):
     return dict(metrics=metrics, summary=summarize(metrics), clip=clip_table(daily), regimes=regimes,
                 calibration=calibration_table(daily, regimes), significance=significance, support=support,
                 picp=picp, flood=event, flood_days=event_days, regression=regression_h1(daily),
-                estimated=estimated, estimated_comparison=estimated_comparison, labels=labels,
+                estimated=estimated, estimated_comparison=estimated_comparison, labels=labels, peak=peak,
                 estimated_days=estimated_days, n_days=n_days)

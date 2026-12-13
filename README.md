@@ -1,6 +1,6 @@
 # Prediksi debit Sungai James di Cartersville
 
-Repositori ini berisi alur prakiraan debit harian untuk pos USGS 02035000 (Sungai James di Cartersville, Virginia) dengan horizon satu, dua, dan tiga hari. Model utamanya CNN-LSTM dengan ketidakpastian MC Dropout. Pembandingnya LSTM, CNN, LSTM temporal, dan ARIMA. Tensor input memakai delapan hari input, 17 pos dalam urutan jarak alir ke outlet, dan 13 kanal.
+Repositori ini berisi alur prakiraan debit harian untuk pos USGS 02035000 (Sungai James di Cartersville, Virginia) dengan horizon satu, dua, dan tiga hari. Model utamanya CNN-LSTM dengan ketidakpastian MC Dropout. Pembandingnya LSTM, CNN, dan LSTM temporal. Tensor input memakai delapan hari input, 17 pos dalam urutan jarak alir ke outlet, dan 13 kanal.
 
 | Bagian | Tanggal target |
 | --- | --- |
@@ -79,7 +79,7 @@ Hasil latih ulang dapat berbeda sedikit dari angka di `results/`, karena operasi
 
 ### Notebook 04: evaluasi uji
 
-Aturan evaluasi uji ditetapkan sebelum data uji dibuka: metrik, pasangan model dan uji signifikansi (bootstrap blok berpasangan 192 hari dengan koreksi Bonferroni), analisis tambahan, serta gambar. Semua aturan itu dijelaskan di notebook 03 dan 04.
+Aturan evaluasi uji mencakup metrik, pasangan model dan uji signifikansi (bootstrap blok berpasangan 192 hari dengan koreksi Bonferroni), analisis tambahan, serta gambar. Semua aturan itu dijelaskan di notebook 03 dan 04.
 
 - `RUN_TEST = False`: notebook berhenti di akhir sel pengaturan, sebelum tensor uji atau baris uji catatan debit outlet dibaca. Fungsi pembaca data uji juga menolak dijalankan.
 - `RUN_TEST = True`: notebook mengevaluasi periode uji. Notebook tersimpan dengan nilai ini dan keluaran evaluasinya.
