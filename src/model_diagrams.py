@@ -1,7 +1,7 @@
 """Journal-style model diagrams drawn with matplotlib patches in millimetre coordinates.
 
-Every text is at least 7 pt at the printed size (190 mm for the architecture, 90 mm for the LSTM cell),
-and no line is thinner than 0.25 pt (Elsevier artwork guideline).
+Diagrams are laid out in millimetres and printed at most 160 mm wide (journal limit), with lines
+between 0.5 and 1 pt after save_figure.
 """
 import logging
 
@@ -10,8 +10,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.patches import Circle, FancyArrowPatch, FancyBboxPatch, Polygon, Rectangle
 
-from .figure_style import (BACKGROUND, BLUE, DARK_BLUE, GREY, LIGHT_BLUE, LIGHT_RED, MID_BLUE, MID_RED, MM, RED,
-                           apply_style)
+from .figure_style import (BACKGROUND, BLUE, DARK_BLUE, GREY, LIGHT_BLUE, LIGHT_RED, MAX_WIDTH_MM, MID_BLUE, MID_RED,
+                           MM, RED, apply_style)
 
 # fontTools reports harmless font-header notes while embedding fonts in the PDF
 logging.getLogger("fontTools").setLevel(logging.ERROR)
@@ -31,9 +31,9 @@ GROUPS = (("Discharge,", "fill flag (2)", 2, DARK_BLUE),
 
 def _canvas(width_mm, height_mm):
     apply_style()
-    mpl.rcParams.update({"mathtext.fontset": "custom", "mathtext.rm": "Arial", "mathtext.it": "Arial:italic",
-                         "mathtext.bf": "Arial:bold", "mathtext.cal": "cmsy10", "font.size": FONT})
-    figure = plt.figure(figsize=(width_mm * MM, height_mm * MM))
+    mpl.rcParams.update({"font.size": FONT})
+    scale = min(1.0, MAX_WIDTH_MM / width_mm)
+    figure = plt.figure(figsize=(width_mm * scale * MM, height_mm * scale * MM))
     ax = figure.add_axes((0, 0, 1, 1))
     ax.set(xlim=(0, width_mm), ylim=(0, height_mm), aspect="equal")
     ax.axis("off")
@@ -302,7 +302,7 @@ def cnn_lstm_diagram(config, days=8, gauges=17, channels=13, kernel=3, seeds=8, 
     _text(ax, hx + hw - 0.5, hy + hh - 1.5, "Schematic", ha="right", va="top", color=GREY, style="italic")
     _arrow(ax, (x_low, hy - 1.8), (x_high, hy - 1.8), color=RED, style="<|-|>", size=3.5)
     _text(ax, (x_low + x_high) / 2, hy - 3.2, "95% interval: 2.5th–97.5th percentile", va="top")
-    _stage_axis(ax, 9.5, [((0, 190), "MC Dropout inference")])
+    _stage_axis(ax, 9.5, [((0, 190), "MC dropout inference")])
     return figure
 
 
